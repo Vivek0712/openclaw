@@ -22,6 +22,7 @@ import {
   resolveThinkingDefault,
 } from "../agents/model-selection.js";
 import { runEmbeddedPiAgent } from "../agents/pi-embedded.js";
+import { runAgent, resolveAgentFramework } from "../agents/framework/index.js";
 import { buildWorkspaceSkillSnapshot } from "../agents/skills.js";
 import { getSkillsSnapshotVersion } from "../agents/skills/refresh.js";
 import { resolveAgentTimeoutMs } from "../agents/timeout.js";
@@ -415,7 +416,11 @@ export async function agentCommand(
           }
           const authProfileId =
             providerOverride === provider ? sessionEntry?.authProfileOverride : undefined;
-          return runEmbeddedPiAgent({
+          // Use framework router to support both Pi and Strands
+          const framework = resolveAgentFramework(cfg);
+          // Use framework router to route to appropriate agent implementation
+          return runAgent({
+            framework,
             sessionId,
             sessionKey,
             messageChannel,
@@ -437,6 +442,7 @@ export async function agentCommand(
             prompt: body,
             images: opts.images,
             clientTools: opts.clientTools,
+            disableTools: opts.disableTools,
             provider: providerOverride,
             model: modelOverride,
             authProfileId,
@@ -462,7 +468,7 @@ export async function agentCommand(
                 lifecycleEnded = true;
               }
             },
-          });
+          } as any);
         },
       });
       result = fallbackResult.result;

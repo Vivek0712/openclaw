@@ -92,6 +92,8 @@ export type CliBackendConfig = {
 };
 
 export type AgentDefaultsConfig = {
+  /** Agent framework to use: "pi" (default) or "strands". */
+  framework?: "pi" | "strands";
   /** Primary model and fallbacks (provider/model). */
   model?: AgentModelListConfig;
   /** Optional image-capable model and fallbacks (provider/model). */

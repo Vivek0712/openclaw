@@ -15,6 +15,7 @@ import {
 
 export const AgentDefaultsSchema = z
   .object({
+    framework: z.union([z.literal("pi"), z.literal("strands")]).optional(),
     model: z
       .object({
         primary: z.string().optional(),

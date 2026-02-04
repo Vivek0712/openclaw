@@ -22,7 +22,8 @@ export type AuthChoiceGroupId =
   | "minimax"
   | "synthetic"
   | "venice"
-  | "qwen";
+  | "qwen"
+  | "amazon-bedrock";
 
 export type AuthChoiceGroup = {
   value: AuthChoiceGroupId;
@@ -127,6 +128,12 @@ const AUTH_CHOICE_GROUP_DEFS: {
     hint: "Account ID + Gateway ID + API key",
     choices: ["cloudflare-ai-gateway-api-key"],
   },
+  {
+    value: "amazon-bedrock",
+    label: "Amazon Bedrock",
+    hint: "AWS SDK credentials",
+    choices: ["bedrock-aws-sdk"],
+  },
 ];
 
 export function buildAuthChoiceOptions(params: {
@@ -218,6 +225,11 @@ export function buildAuthChoiceOptions(params: {
     label: "MiniMax M2.1 Lightning",
     hint: "Faster, higher output cost",
   });
+  options.push({
+    value: "bedrock-aws-sdk",
+    label: "Amazon Bedrock (AWS SDK)",
+    hint: "Uses AWS credentials from environment or ~/.aws/credentials",
+  });
   if (params.includeSkip) {
     options.push({ value: "skip", label: "Skip for now" });
   }
@@ -225,7 +237,11 @@ export function buildAuthChoiceOptions(params: {
   return options;
 }
 
-export function buildAuthChoiceGroups(params: { store: AuthProfileStore; includeSkip: boolean }): {
+export function buildAuthChoiceGroups(params: { 
+  store: AuthProfileStore; 
+  includeSkip: boolean;
+  allowedProviders?: string[]; // Filter groups to only these providers (e.g., ["openai"] for Strands)
+}): {
   groups: AuthChoiceGroup[];
   skipOption?: AuthChoiceOption;
 } {
@@ -237,12 +253,23 @@ export function buildAuthChoiceGroups(params: { store: AuthProfileStore; include
     options.map((opt) => [opt.value, opt]),
   );
 
-  const groups = AUTH_CHOICE_GROUP_DEFS.map((group) => ({
+  let groups = AUTH_CHOICE_GROUP_DEFS.map((group) => ({
     ...group,
     options: group.choices
       .map((choice) => optionByValue.get(choice))
       .filter((opt): opt is AuthChoiceOption => Boolean(opt)),
   }));
+
+  // Filter groups by allowed providers if specified (e.g., for Strands framework)
+  if (params.allowedProviders && params.allowedProviders.length > 0) {
+    const allowedSet = new Set(
+      params.allowedProviders.map((p) => p.toLowerCase().trim())
+    );
+    groups = groups.filter((group) => {
+      const normalized = group.value.toLowerCase();
+      return allowedSet.has(normalized) || allowedSet.has(group.value);
+    });
+  }
 
   const skipOption = params.includeSkip
     ? ({ value: "skip", label: "Skip for now" } satisfies AuthChoiceOption)

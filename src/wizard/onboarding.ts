@@ -17,6 +17,7 @@ import {
   warnIfModelConfigLooksOff,
 } from "../commands/auth-choice.js";
 import { applyPrimaryModel, promptDefaultModel } from "../commands/model-picker.js";
+import { promptAgentFramework } from "./framework-picker.js";
 import { setupChannels } from "../commands/onboard-channels.js";
 import {
   applyWizardMetadata,
@@ -366,9 +367,51 @@ export async function runOnboardingWizard(
     },
   };
 
+  // Prompt for agent framework selection FIRST (before auth/model selection)
+  // This helps users understand provider limitations before choosing auth/model
+  try {
+    const frameworkChoice = await promptAgentFramework({
+      config: nextConfig,
+      prompter,
+    });
+    if (frameworkChoice) {
+      nextConfig = {
+        ...nextConfig,
+        agents: {
+          ...nextConfig.agents,
+          defaults: {
+            ...nextConfig.agents?.defaults,
+            framework: frameworkChoice,
+          },
+        },
+      };
+    }
+  } catch (error) {
+    // Log error but don't fail onboarding if framework selection fails
+    runtime.log(`Warning: Framework selection failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+
   const authStore = ensureAuthProfileStore(undefined, {
     allowKeychainPrompt: false,
   });
+  
+  // Filter auth providers if Strands framework is selected
+  // Strands only supports: openai (via API key) and amazon-bedrock (via AWS SDK credentials)
+  const framework = nextConfig.agents?.defaults?.framework;
+  const allowedAuthProviders = framework === "strands" 
+    ? ["openai", "amazon-bedrock"] // Both OpenAI and Bedrock appear in auth choices
+    : undefined;
+  
+  // Show note about Bedrock if Strands is selected
+  if (framework === "strands") {
+    await prompter.note(
+      "Strands framework supports:\n" +
+      "• OpenAI: Configure via API key\n" +
+      "• Amazon Bedrock: Uses AWS SDK credentials (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, or ~/.aws/credentials)",
+      "Auth Provider Selection"
+    );
+  }
+  
   const authChoiceFromPrompt = opts.authChoice === undefined;
   const authChoice =
     opts.authChoice ??
@@ -376,6 +419,7 @@ export async function runOnboardingWizard(
       prompter,
       store: authStore,
       includeSkip: true,
+      allowedProviders: allowedAuthProviders,
     }));
 
   const authResult = await applyAuthChoice({
@@ -392,12 +436,19 @@ export async function runOnboardingWizard(
   nextConfig = authResult.config;
 
   if (authChoiceFromPrompt) {
+    // Filter models by provider if Strands framework is selected
+    const framework = nextConfig.agents?.defaults?.framework;
+    const allowedProviders = framework === "strands" 
+      ? ["amazon-bedrock", "bedrock", "openai"] 
+      : undefined;
+    
     const modelSelection = await promptDefaultModel({
       config: nextConfig,
       prompter,
       allowKeep: true,
       ignoreAllowlist: true,
       preferredProvider: resolvePreferredProviderForAuthChoice(authChoice),
+      allowedProviders,
     });
     if (modelSelection.model) {
       nextConfig = applyPrimaryModel(nextConfig, modelSelection.model);

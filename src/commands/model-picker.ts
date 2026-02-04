@@ -31,6 +31,7 @@ type PromptDefaultModelParams = {
   preferredProvider?: string;
   agentDir?: string;
   message?: string;
+  allowedProviders?: string[]; // Filter models to only these providers
 };
 
 type PromptDefaultModelResult = { model?: string };
@@ -142,6 +143,28 @@ export async function promptDefaultModel(
       defaultProvider: DEFAULT_PROVIDER,
     });
     models = allowedCatalog.length > 0 ? allowedCatalog : catalog;
+  }
+
+  // Filter by allowed providers if specified (e.g., for Strands framework)
+  if (params.allowedProviders && params.allowedProviders.length > 0) {
+    const allowedProviderSet = new Set(
+      params.allowedProviders.map((p) => normalizeProviderId(p))
+    );
+    // Also add normalized variants (e.g., "bedrock" -> "amazon-bedrock")
+    const normalizedVariants = new Set<string>();
+    for (const provider of params.allowedProviders) {
+      const normalized = normalizeProviderId(provider);
+      normalizedVariants.add(normalized);
+      // Handle bedrock/amazon-bedrock aliases
+      if (normalized === "bedrock" || normalized === "amazon-bedrock") {
+        normalizedVariants.add("bedrock");
+        normalizedVariants.add("amazon-bedrock");
+      }
+    }
+    models = models.filter((entry) => {
+      const normalized = normalizeProviderId(entry.provider);
+      return normalizedVariants.has(normalized) || normalizedVariants.has(entry.provider);
+    });
   }
 
   if (models.length === 0) {
