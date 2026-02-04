@@ -103,6 +103,23 @@ pnpm gateway:watch
 
 Note: `pnpm openclaw ...` runs TypeScript directly (via `tsx`). `pnpm build` produces `dist/` for running via Node / the packaged `openclaw` binary.
 
+### Testing Strands Agents Framework (experimental)
+
+OpenClaw now supports **Strands Agents SDK** as an alternative agent framework alongside Pi. To test it:
+
+1. **Build from source** (see above)
+2. **Run onboarding** and select **"Strands"** as the framework when prompted
+   - Strands currently supports **Amazon Bedrock** and **OpenAI** model providers
+   - For other providers, use the default **Pi** framework
+3. **Test the integration**:
+   - Framework selection in onboarding wizard
+   - Model provider filtering (Bedrock/OpenAI only for Strands)
+   - Agent responses and tool usage
+   - Session persistence across restarts
+   - Native Strands tools (bash, fileEditor, httpRequest, notebook) alongside adapted OpenClaw tools
+
+**Note**: Strands integration is experimental. Report issues or feedback on [GitHub Discussions](https://github.com/openclaw/openclaw/discussions) or [Discord](https://discord.gg/clawd).
+
 ## Security defaults (DM access)
 
 OpenClaw connects to real messaging surfaces. Treat inbound DMs as **untrusted input**.
